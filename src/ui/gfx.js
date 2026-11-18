@@ -17,11 +17,10 @@
 //   g.ctx                 raw CanvasRenderingContext2D, already in logical units
 //
 // TEXT  (own vector stroke typeface: uppercase only, lower case is drawn as capitals)
-//   g.text(str, x, y, {size = 8, color, align = 'left' | 'center' | 'right', w, spacing, sx})
+//   g.text(str, x, y, {size = 8, color, align = 'left' | 'center' | 'right', w, spacing})
 //       (x, y) is the anchor on the vertical centre line of the capitals; size is the cap height.
 //       w = stroke weight in logical units (default grows gently with size, about 1 at size 8).
 //       spacing = extra space between characters in logical units (may be negative).
-//       sx = width of the lettering, 1 = normal, below 1 = condensed (the stroke weight stays the same).
 //       Digits are tabular (all the same advance), so changing numbers do not jitter.
 //       Glyphs: A-Z 0-9 . , : ; ! ? + - = / \ % # & ( ) [ ] < > ' " _ * | ^ ~ space, and the
 //       extras  ° … ← → ↑ ↓ . Anything else draws a small box.
@@ -362,16 +361,15 @@ export class Gfx {
 
   /**
    * Uppercase display text. (x, y) is the anchor on the text's vertical centre line.
-   * opts: {size: 8 (cap height), color, align: 'left' | 'center' | 'right', w: stroke weight, spacing: extra letter space,
-   *        sx: 1 (width of the lettering; below 1 = condensed)}
+   * opts: {size: 8 (cap height), color, align: 'left' | 'center' | 'right', w: stroke weight, spacing: extra letter space}
    */
   text(str, x, y, opts = {}) {
     if (str === null || str === undefined) return;
     const st = String(str).toUpperCase();
     if (!st.length) return;
-    const c = this.ctx, size = opts.size || 8, k = size / CAP, sp = opts.spacing || 0, sc = this.scale, sx = opts.sx || 1;
+    const c = this.ctx, size = opts.size || 8, k = size / CAP, sp = opts.spacing || 0, sc = this.scale;
     const al = opts.align;
-    if (al === 'center') x -= measure(st, k, sp) * sx / 2; else if (al === 'right') x -= measure(st, k, sp) * sx;
+    if (al === 'center') x -= measure(st, k, sp) / 2; else if (al === 'right') x -= measure(st, k, sp);
     let lw = opts.w || weightFor(size);
     if (lw * sc < 1.05) lw = 1.05 / sc;
     let top = y - size / 2, ky = k;
@@ -388,9 +386,9 @@ export class Gfx {
     let prev = 0;
     for (let i = 0; i < n; i++) {
       const code = st.charCodeAt(i), gl = glyph(code);
-      if (code < 128) { x += KERN[prev * 128 + code] * 0.1 * k * sx; prev = code; } else prev = 0;
-      trace(c, gl.ops, x, top, k * sx, ky, dr);
-      x += ((gl.w + GAP) * k + sp) * sx;
+      if (code < 128) { x += KERN[prev * 128 + code] * 0.1 * k; prev = code; } else prev = 0;
+      trace(c, gl.ops, x, top, k, ky, dr);
+      x += (gl.w + GAP) * k + sp;
     }
     c.stroke();
   }
