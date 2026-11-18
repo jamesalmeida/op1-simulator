@@ -167,6 +167,8 @@ export function buildFaceplate(root) {
 
 // ───────────── page chrome: toolbar, zoom / pan, cheat sheet ─────────────
 
+/** The OP-1 field user guide, where teenage engineering publish it. */
+const GUIDE_URL = 'https://teenage.engineering/_img/6275254dfb267f0004b9e832_original.pdf';
 const STORE_KEY = 'tapesynth.ui';
 const loadUi = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } };
 const saveUi = (ui) => { try { localStorage.setItem(STORE_KEY, JSON.stringify(ui)); } catch (e) { /* private mode */ } };
@@ -227,6 +229,13 @@ function buildChrome(fp) {
   const upBtn = button('update', 'update ready: reload', () => { if (fp.onUpdate) fp.onUpdate(); });
   upBtn.hidden = true;
   fp.offerUpdate = (fn) => { fp.onUpdate = fn; upBtn.hidden = !fn; };
+
+  // the user guide: teenage engineering's own PDF, in a new tab (the browser's viewer)
+  const guide = el('a', 'tb tb-guide', UI_ICONS.guide);
+  guide.href = GUIDE_URL; guide.target = '_blank'; guide.rel = 'noopener';
+  guide.title = 'user guide (opens in a new tab)'; guide.setAttribute('aria-label', guide.title);
+  guide.addEventListener('click', () => guide.blur());   // the space bar goes on starting and stopping the tape
+  bar.appendChild(guide);
 
   // cheat sheet
   const sheet = el('div', 'sheet', sheetHtml());
