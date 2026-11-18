@@ -1,18 +1,27 @@
 // CWO screen, laid out like the hardware: frequency dial, delay and feedback down the left, the
 // sideband sign and its ladder on the right, and in the middle a cow in a meadow, facing left, with
-// the signal path in her belly. What she hears goes down the throat (the dashed arrow) to the two
-// glands behind her shoulder: the upper ring pulses once per repeat, the lower one is the frequency
-// shifter and turns its four pips at the shift rate. From there it churns through the stomach (the
-// delay; the faster the shorter the loop), and leaves over the gut and the round organ at the back,
-// whose bars split blue / orange the way the sideband does.
-// At rest the screen is the hardware's picture. She blinks now and then; every note rocks her on her
-// feet, the longer the more feedback there is.
-import { shiftHz, loopSeconds } from '../../shared/defs/fx-cwo.js';
+// her four stomachs drawn in. At rest the screen is the hardware's picture; she blinks now and then.
+//
+// The effect ruminates the sound: every pass round the loop shifts it again. The picture follows
+// what is actually coming out of the effect (the level after it, so every audible repeat shows):
+//   throat        what she is fed goes down the dashed arrow
+//   upper ring    its white core closes at every attack and every repeat
+//   lower ring    the frequency shifter: four pips turning at the shift rate, clockwise for the
+//                 upper sideband, the other way for the lower
+//   stomach       the delay loop. The cud circulates, fast for a short loop, in lurches (one per
+//                 repeat) for a long one; the way round follows the sideband, and with both
+//                 sidebands the columns go opposite ways. More feedback, more cud; a wide shift
+//                 shakes it out of its orbits.
+//   gut           swells with the level and carries a bright stretch per pass, closer together
+//                 the more feedback there is
+//   round organ   bars split blue / orange like the sidebands, with a glint that climbs or sinks
+// She chews while the loop rings, harder with more feedback, and every note rocks her on her feet.
+import { shiftHz } from '../../shared/defs/fx-cwo.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 const NARROW = 0.65;                           // the hardware lettering is condensed
-const SOLID = [], GULP = [3.2, 2.6], PULSE = [5, 34];
-let spin = 0, turn = 0, gulp = 0, churn = 0, pulse = 0, swing = 0, ring = 0;
+const SOLID = [], GULP = [3.2, 2.6], PASS = [5, 30];
+let spin = 0, turn = 0, gulp = 0, pass = 0, swing = 0, avg = 0, orbitA = 0, orbitB = 0, shake = 0, chew = 0, glint = 0;
 
 const unit = (v) => (v > 0 ? (v < 1 ? v : 1) : 0);
 
@@ -22,9 +31,6 @@ const COW = [
     247.6, 62.8, 247.6, 52.8, 246.9, 44.6, 246.4, 43.2, 246.2, 41.1, 245, 38, 242.8, 35.6, 240.4, 34, 236.1, 32.5,
     230.6, 32, 226, 33.2, 219.9, 33.2, 213, 34.8, 210.5, 35, 178, 34.8, 170.1, 34.5, 158.8, 34.5, 157, 34.8, 147.2, 35,
     144, 34.7, 141.7, 33.8, 136.9, 33.8, 134.6, 34.5, 132.1, 34.5, 121.4, 33.1, 111.1, 28.3],
-  [81.1, 27.9, 81.2, 28.6, 80.9, 29.9, 78, 34.1, 74.3, 37.7, 68.6, 42.3, 68.4, 43.7, 69.9, 46.4, 70.2, 49.8,
-    70.9, 50.5, 72, 50.5, 75.2, 53.3, 77.3, 53.3, 81.2, 51.7, 83.6, 51.4, 85, 51.4, 88.2, 52.3, 92.1, 52.3, 97.1, 50.5,
-    105.1, 65.6, 108.1, 69.9, 108.8, 76.3, 110, 81.6, 114.1, 90.8, 116.1, 94, 117.9, 96, 122.1, 98.5, 124.3, 98.7],
   [219.9, 143.6, 221.3, 142.9, 221.9, 138.8, 224.4, 138.5, 224.9, 137.8, 224.7, 133.3, 225.4, 128.9, 226.1, 126.9,
     226.5, 126.8, 229.2, 117.2, 231.3, 112.7, 233.2, 109.7, 233.4, 108.6, 233.1, 106.7, 231.3, 102.6, 231.1, 100.6,
     231.5, 100.1, 230.8, 99, 229.7, 94.2, 229.7, 91.4, 230.4, 85.9, 232.5, 79.1, 236.8, 68.1, 238.4, 64.9,
@@ -79,6 +85,12 @@ const COW = [
   [137.4, 97.1, 144.2, 96.7],
   [83.2, 36.6, 79.3, 42],
 ];
+// Forehead, muzzle, jaw, neck and chest: one stroke, drawn every frame because the jaw moves.
+const HEAD = [
+  81.1, 27.9, 81.2, 28.6, 80.9, 29.9, 78, 34.1, 74.3, 37.7, 68.6, 42.3, 68.4, 43.7, 69.9, 46.4, 70.2, 49.8,
+  70.9, 50.5, 72, 50.5, 75.2, 53.3, 77.3, 53.3, 81.2, 51.7, 83.6, 51.4, 85, 51.4, 88.2, 52.3, 92.1, 52.3, 97.1, 50.5,
+  105.1, 65.6, 108.1, 69.9, 108.8, 76.3, 110, 81.6, 114.1, 90.8, 116.1, 94, 117.9, 96, 122.1, 98.5, 124.3, 98.7
+];
 const EYE = [91.3, 31.9, 92.6, 29.6, 95.2, 28.4, 97, 29.3, 96.6, 31, 94.6, 31.9, 92.6, 31.6];
 // throat: two walls and the way down between them
 const GULLET_TOP = [101.4, 41.2, 104, 41.6, 108, 42.4, 111, 44, 114, 45.6, 117, 48.8, 120, 51.7, 123, 54.3, 126, 56.3, 129.5, 57.1, 133, 56.6];
@@ -87,20 +99,38 @@ const SWALLOW = [102, 43.4, 106, 44.5, 110, 46.4, 114, 49.6, 117, 52.4, 120, 56.
 // grass: [x, height] of every blade on the ground line
 const GROUND = 144.8;
 const GRASS = [75.5, 3.6, 113.6, 3.6, 116.5, 5.2, 135.5, 3.6, 142.7, 5.2, 146.4, 3.6, 165.1, 3.6, 206.1, 3.6, 209.3, 5.2, 228.5, 5.2, 255.2, 5.2, 257.9, 3.6, 291.2, 3.6];
-// stomach: a ring, open where the glands and the organ join it, full of what she is chewing on.
-// [x, y, colour] of every bit: 0 blue, 1 ochre, 2 white, 3 orange
+// stomach: a ring, open where the rings and the organ join it, full of cud.
+// [x, y, colour, feedback at which it shows] of every bit: 0 blue, 1 ochre, 2 white, 3 orange. The
+// first fourteen are the hardware's picture, there from the middle outwards by feedback 45; the rest
+// come in between the columns as the feedback goes on up.
 const SX = 177.2, SY = 67.8, SR = 25.5;
 const BITS = [
-  163.3, 62.5, 0, 163.3, 73, 3,
-  170.3, 56.8, 2, 170.3, 67.3, 1, 170.3, 78, 0,
-  177.5, 51.8, 1, 177.5, 62.5, 0, 177.5, 73, 1, 177.5, 83.3, 3,
-  185, 56.8, 0, 185, 67.3, 1, 185, 78, 2,
-  192.2, 62.5, 3, 192.2, 73, 0,
+  177.5, 62.5, 0, -9, 177.5, 73, 1, -9, 170.3, 67.3, 1, -9, 185, 67.3, 1, 3,
+  170.3, 56.8, 2, 8, 185, 78, 2, 13, 185, 56.8, 0, 18, 170.3, 78, 0, 22,
+  163.3, 62.5, 0, 26, 192.2, 73, 0, 30, 163.3, 73, 3, 33, 192.2, 62.5, 3, 36,
+  177.5, 51.8, 1, 38, 177.5, 83.3, 3, 40,
+  173.9, 59.6, 2, 58, 181.2, 64.9, 1, 62, 166.8, 64.9, 1, 66, 188.6, 70.1, 3, 70, 173.9, 70.1, 3, 76,
+  181.2, 75.5, 0, 80, 188.6, 59.6, 2, 84, 166.8, 75.5, 3, 88, 181.2, 54.4, 0, 92,
 ];
+const NB = BITS.length >> 2;
+const BIT_R = new Float32Array(NB), BIT_A = new Float32Array(NB);   // where each bit sits round the middle
+for (let i = 0; i < NB; i++) {
+  BIT_R[i] = Math.hypot(BITS[i * 4] - SX, BITS[i * 4 + 1] - SY);
+  BIT_A[i] = Math.atan2(BITS[i * 4 + 1] - SY, BITS[i * 4] - SX);
+}
 // gut: a meander from the stomach to her rear. Uprights at these x, between GUT_TOP and GUT_LOW.
 const GUT_X = [210.5, 215.7, 220.9, 226.1, 231.3], GUT_TOP = 46.1, GUT_LOW = 59.2;
 // round organ: centre and the half width of its six bars
 const OX = 216.5, OY = 75.7, BARS = [3.8, 7.1, 8.3, 8.3, 7.1, 3.8];
+
+// how far each point of HEAD follows the jaw: the chin fully, fading out along the jaw line to the throat
+const NH = HEAD.length >> 1, JAW = new Float32Array(NH), HEAD_NOW = new Float32Array(HEAD.length);
+{
+  let nose = 0;
+  for (let i = 1; i < NH; i++) if (HEAD[i * 2] < HEAD[nose * 2]) nose = i;
+  for (let i = nose + 1; i < NH && HEAD[i * 2] < 97; i++) if (HEAD[i * 2 + 1] > 49.5) JAW[i] = unit((97.1 - HEAD[i * 2]) / 16);
+}
+const TX = new Float32Array(64), TY = new Float32Array(64);
 
 let cow = null, eye = null, walls = null, swallow = null, gut = null;
 
@@ -111,7 +141,8 @@ function through(path, p) {
   if (n < 3) { path.lineTo(p[2], p[3]); return; }
   const closed = p[0] === p[n * 2 - 2] && p[1] === p[n * 2 - 1];
   // unit tangent at every point (0, 0 at a corner or an open end)
-  const tx = new Float32Array(n), ty = new Float32Array(n);
+  const tx = n > 64 ? new Float32Array(n) : TX, ty = n > 64 ? new Float32Array(n) : TY;
+  tx.fill(0, 0, n); ty.fill(0, 0, n);
   for (let i = 0; i < n; i++) {
     let a = i - 1, b = i + 1;
     if (closed) { if (a < 0) a = n - 2; if (b >= n) b = 1; } else if (a < 0 || b >= n) continue;
@@ -175,25 +206,37 @@ export default {
   draw(g, c) {
     const p = c.p, pal = g.pal, ctx = g.ctx, a = c.a, hl = c.hl, t = c.t || 0, dt = a.dt;
     if (!cow) build();
-    const hz = shiftHz(p.freq), sec = loopSeconds(p.delay);
-    const fb = unit(p.feedback / 99), sb = c.ease('cw.sb', unit(p.sideband / 99), 0.09);
-    // what she hears; the loop keeps ringing after it, longer with more feedback
+    const hz = shiftHz(p.freq), f01 = unit(p.freq / 99), d01 = unit(p.delay / 99);
+    const fb = unit(p.feedback / 99), fbE = c.ease('cw.fb', p.feedback, 0.12), sb = c.ease('cw.sb', unit(p.sideband / 99), 0.09);
+    // what comes out of the effect, repeats and all (quiet tails still show), and what is going in
     const lv = unit(c.mod === 'master' ? Math.max(a.level, a.out) : a.level);
-    ring = lv > ring ? lv : ring * Math.exp(-dt / (0.12 + 1.6 * fb * fb));
-    if (ring < 0.003) ring = 0;
-    const act = unit(ring * 2.5);
+    const act = unit(Math.sqrt(lv) * 1.6);
+    const fed = c.mod === 'master' || a.env === undefined ? act : Math.max(unit(a.env) * unit(act * 4), a.kick);
+    // every attack and every repeat stands out of the running level for a moment
+    avg += (act - avg) * (1 - Math.exp(-dt / 0.22));
+    const punch = c.ease('cw.pn', unit((act - avg) * 3), 0.03);
+    const up = sb >= 0.5 ? 1 : -1, both = 1 - Math.abs(2 * sb - 1);
 
     const blue = g.enc(0, 'encBright'), ochre = g.enc(1), gold = g.enc(1, 'encBright'), orange = g.enc(3);
     const hide = pal.slate, wall = pal.dark;
     const INK = [blue, gold, pal.white, orange];
 
     // the pips turn with the sound (or while the dial is turned) and coast down
-    spin += (0.09 * Math.sqrt(hz) * TAU * Math.max(act, hl[0]) - spin) * (1 - Math.exp(-dt / 0.3));
-    turn += spin * dt; if (turn > TAU * 64) turn -= TAU * 64;
-    gulp += dt * (14 + 30 * lv) * unit(lv * 4); if (gulp > 1160) gulp -= 1160;
-    churn += dt * (5 + 26 * (1 - unit(p.delay / 99))) * Math.max(act, hl[1]); if (churn > 4096) churn -= 4096;
-    pulse += dt * (30 + 50 * fb) * act; if (pulse > 3900) pulse -= 3900;
+    spin += (0.09 * Math.sqrt(hz) * TAU * Math.max(act, hl[0]) * up * Math.max(0.35, 1 - both) - spin) * (1 - Math.exp(-dt / 0.3));
+    turn += spin * dt; if (turn > TAU * 64) turn -= TAU * 64; else if (turn < -TAU * 64) turn += TAU * 64;
+    gulp += dt * (14 + 30 * fed) * unit(fed * 4); if (gulp > 1160) gulp -= 1160;
+    pass += dt * (26 + 40 * (1 - d01)) * act; if (pass > 1e6) pass = 0;
+    shake += dt * TAU * (0.6 + 5 * f01); if (shake > TAU * 64) shake -= TAU * 64;
     swing += dt * TAU * 0.8; if (swing > TAU * 64) swing -= TAU * 64;
+    // cud: round the stomach with the level, a lurch at every repeat; the two sets of columns go the
+    // way of their sideband. Once it is quiet (and no dial is showing the way) it settles where it was.
+    const awake = Math.max(act, hl[1], hl[3]), rate = TAU * (0.12 + 0.5 * (1 - d01)) * Math.max(0.45 * act + 1.6 * punch, 0.5 * hl[1], 0.5 * hl[3]);
+    const home = (1 - unit(awake * 6)) * (1 - Math.exp(-dt / 0.6));
+    orbitA += rate * (2 * sb - 1 + both) * dt; orbitA -= (orbitA - Math.round(orbitA / TAU) * TAU) * home;
+    orbitB += rate * (2 * sb - 1 - both) * dt; orbitB -= (orbitB - Math.round(orbitB / TAU) * TAU) * home;
+    if (orbitA > TAU * 64 || orbitA < -TAU * 64) orbitA %= TAU;
+    if (orbitB > TAU * 64 || orbitB < -TAU * 64) orbitB %= TAU;
+    glint += dt * (2.5 + 6 * (1 - d01)) * (0.4 * act + punch); if (glint > 6) glint -= 6;
 
     // every note rocks her on her feet; feedback keeps her swaying
     let sway = c.spring('cw.sw', a.kick * 4 * (0.4 + fb) + act * fb * 2 * Math.sin(swing), 1.7, 0.5 - 0.38 * fb);
@@ -207,7 +250,7 @@ export default {
       const an = Math.PI + (Math.PI * i) / 4, cs = Math.cos(an), sn = Math.sin(an);
       g.line(dx + cs * 13.2, dy + sn * 13.2, dx + cs * 16.8, dy + sn * 16.8, hide, 1.5);
     }
-    const na = Math.PI * (1 + c.spring('cw.fq', unit(p.freq / 99), 5, 0.6));
+    const na = Math.PI * (1 + c.spring('cw.fq', f01, 5, 0.6));
     g.line(dx, dy, dx + Math.cos(na) * 16.5, dy + Math.sin(na) * 16.5, blue, 1.6 + 0.5 * hl[0]);
     g.circle(dx, dy, 2.2 + 0.7 * hl[0], blue, { fill: true });
     g.text('DELAY', 14, 55, { size: 9, color: hl[1] > 0 ? gold : ochre, w: 1.4, spacing: 1.4, sx: NARROW });
@@ -232,7 +275,13 @@ export default {
     // the cow leans from her feet
     ctx.save();
     ctx.transform(1, 0, -sh, 1, sh * GROUND, 0);
+    // she chews while the loop rings: the jaw drops and slides, harder with more feedback
+    const bite = c.ease('cw.ch', act > 0.03 ? 0.45 + 0.55 * fb : 0, 0.25);
+    if (bite > 0.01) { chew += dt * TAU * (1.2 + 1.3 * fb); if (chew > TAU * 64) chew -= TAU * 64; } else chew = 0;
+    const drop = bite * 2.6 * (0.5 - 0.5 * Math.cos(chew)), slide = bite * 1.1 * Math.sin(chew);
+    for (let i = 0; i < NH; i++) { HEAD_NOW[i * 2] = HEAD[i * 2] + slide * JAW[i]; HEAD_NOW[i * 2 + 1] = HEAD[i * 2 + 1] + drop * JAW[i]; }
     ctx.strokeStyle = hide; ctx.lineWidth = 1.35; ctx.stroke(cow);
+    ctx.beginPath(); through(ctx, HEAD_NOW); ctx.stroke();
     // the eye blinks now and then and widens at a hit
     const b1 = t % 4.7, b2 = t % 11.3;
     if (b1 < 0.12 || (b2 > 5 && b2 < 5.11)) g.line(91.6, 31.4, 96.6, 29.8, blue, 1.2);
@@ -241,24 +290,18 @@ export default {
       if (a.kick > 0.05) { ctx.strokeStyle = blue; ctx.lineWidth = a.kick; ctx.stroke(eye); }
     }
 
-    // throat: what she hears on its way in
+    // throat: what she is fed on its way in
     ctx.strokeStyle = wall; ctx.lineWidth = 1.3; ctx.stroke(walls);
     ctx.lineCap = 'butt'; ctx.setLineDash(GULP); ctx.lineDashOffset = -gulp;
     ctx.strokeStyle = blue; ctx.lineWidth = 1.5; ctx.stroke(swallow);
     ctx.setLineDash(SOLID); ctx.lineDashOffset = 0; ctx.lineCap = 'round';
     g.poly([131.2, 59.5, 135.2, 62.3, 131.2, 65], blue, { fill: true });
 
-    // upper gland: its white core closes at every repeat, fainter each time round
-    const period = sec < 0.25 ? 0.25 : sec;
-    let beat = 0;
-    if (a.hit < 12) {
-      const hp = a.hit / period, rep = Math.floor(hp);
-      beat = (rep ? Math.pow(fb, rep) : 1) * Math.exp(-(hp - rep) * period / 0.1);
-    }
+    // upper ring: its white core closes at every attack and every repeat
     g.circle(149.6, 55.2, 9.7, gold, { w: 1.9 });
-    g.circle(149.4, 55.6, 6.7 - 1.6 * beat, beat > 0.5 || hl[2] > 0 ? '#ffffff' : pal.white, { w: 1.3 + 0.8 * beat });
+    g.circle(149.4, 55.6, 6.7 - 1.9 * punch, punch > 0.3 || hl[2] > 0 ? '#ffffff' : pal.white, { w: 1.3 + 0.9 * punch });
     g.line(147.7, 65.6, 147.7, 69.2, gold, 1.4); g.line(150.8, 65.6, 150.8, 69.2, gold, 1.4);
-    // lower gland: the frequency shifter
+    // lower ring: the frequency shifter
     g.circle(149.1, 78.9, 9.8, blue, { w: 1.2 + 0.5 * hl[0] });
     for (let k = 0; k < 4; k++) {
       const an = turn + (k - 1) * (TAU / 4);
@@ -266,37 +309,48 @@ export default {
     }
     g.line(158.9, 77.8, 163.2, 77.8, blue, 1.2); g.line(158.9, 80.7, 163.2, 80.7, blue, 1.2);
 
-    // stomach: the delay, churning while the loop rings
+    // stomach: the delay loop and the cud going round in it
     g.arc(SX, SY, SR, 229 * DEG, 332.5 * DEG, wall, 1.3);
     g.arc(SX, SY, SR, -13.5 * DEG, 6 * DEG, wall, 1.3);
     g.arc(SX, SY, SR, 16 * DEG, 132.5 * DEG, wall, 1.3);
     g.line(202.6, 70.4, 207, 71.9, wall, 1.3); g.line(201.7, 74.8, 207, 73.5, wall, 1.3);
+    const wild = Math.max(act, hl[0]) * (0.3 + 2.2 * f01);
     ctx.lineCap = 'butt'; ctx.lineWidth = 1.5;
-    for (let i = 0; i < BITS.length; i += 3) {
-      // each column is as tall as the ring is there; bits fall through it, alternate columns rise
-      const x = BITS[i], col = Math.round((x - 163.3) / 7.2), half = Math.sqrt(SR * SR - (x - SX) * (x - SX)) - 4.5;
-      let y = BITS[i + 1] - SY + (col & 1 ? -churn : churn);
-      y -= Math.floor((y + half) / (2 * half)) * 2 * half;
-      const edge = half - Math.abs(y);
-      ctx.globalAlpha = edge < 4 ? edge / 4 : 1;
-      ctx.strokeStyle = INK[BITS[i + 2]];
-      ctx.beginPath(); ctx.moveTo(x, SY + y - 2.7); ctx.lineTo(x, SY + y + 2.7); ctx.stroke();
+    for (let i = 0; i < NB; i++) {
+      const al = unit((fbE - BITS[i * 4 + 3]) / 5);
+      if (al < 0.02) continue;
+      // columns take turns between the two orbits; a wide shift pushes every bit in and out of its own
+      const set = Math.round((BITS[i * 4] - 163.3) / 7.2) & 1, an = BIT_A[i] + (set ? orbitB : orbitA) + wild * 0.03 * Math.sin(shake * 1.7 + i * 5.1);
+      let r = BIT_R[i] + wild * Math.sin(shake + i * 2.4);
+      r = r < 0 ? -r : r > 20.5 ? 20.5 : r;
+      const x = SX + Math.cos(an) * r, y = SY + Math.sin(an) * r;
+      ctx.globalAlpha = al; ctx.strokeStyle = INK[BITS[i * 4 + 2]];
+      ctx.beginPath(); ctx.moveTo(x, y - 2.7); ctx.lineTo(x, y + 2.7); ctx.stroke();
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'round';
 
-    // gut: every repeat sends a bright stretch along it
+    // gut: swells with the level; every pass sends a bright stretch along it, closer together with more feedback
     ctx.strokeStyle = orange; ctx.lineWidth = 1.5; ctx.stroke(gut);
     if (act > 0.02) {
-      ctx.globalAlpha = act; ctx.setLineDash(PULSE); ctx.lineDashOffset = -pulse;
+      ctx.globalAlpha = act; ctx.strokeStyle = g.enc(3, 'encBright'); ctx.lineWidth = 1.5 + 1.4 * act * act; ctx.stroke(gut);
+      PASS[1] = 34 - 24 * fbE / 99;
+      ctx.setLineDash(PASS); ctx.lineDashOffset = -pass;
       ctx.strokeStyle = pal.white; ctx.lineWidth = 1.1; ctx.stroke(gut);
       ctx.setLineDash(SOLID); ctx.lineDashOffset = 0; ctx.globalAlpha = 1;
     }
-    // round organ: blue bars for the lower sideband, orange ones for the upper
+    // round organ: blue bars for the lower sideband, orange ones for the upper; the glint climbs
+    // with the upper sideband and sinks with the lower, as the repeats do in pitch
     g.circle(OX, OY, 9.9, sign, { w: 1.6 });
     const low = Math.round((1 - sb) * 6);
     for (let i = 0; i < 6; i++) {
       const y = OY - 6.9 + i * 2.75;
       g.line(OX - BARS[i], y, OX + BARS[i], y, i < low ? blue : orange, 1.4);
+      if (act > 0.02) {
+        let du = Math.abs(i - (6 - glint)), dd = Math.abs(i - glint);
+        du = du > 3 ? 6 - du : du; dd = dd > 3 ? 6 - dd : dd;
+        const shine = act * (sb * unit(1 - du) + (1 - sb) * unit(1 - dd));
+        if (shine > 0.03) { ctx.globalAlpha = shine; g.line(OX - BARS[i], y, OX + BARS[i], y, '#ffffff', 1.4); ctx.globalAlpha = 1; }
+      }
     }
     ctx.restore();
   },
