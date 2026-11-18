@@ -6,6 +6,8 @@ import { paramForEnc, stepParam, formatParam } from '../shared/defs/util.js';
 import { SCREENS } from '../ui/screens/index.js';
 import { drawGeneric } from '../ui/screens/_generic.js';
 
+const OFF_AT = [308, 12];
+
 /**
  * View for one patch module of an instrument (mod: 'engine' | 'env' | 'fx' | 'lfo').
  * Encoders edit the module's def-driven parameters unless the module's screen overrides them.
@@ -28,7 +30,11 @@ export function moduleView(app, inst, mod) {
     draw(g, t) {
       const c = ctx(t), s = screen();
       if (s && s.draw) s.draw(g, c); else drawGeneric(g, c);
-      if ((mod === 'fx' || mod === 'lfo') && !patch()[mod].on) g.text('OFF', 308, 12, { size: 6, color: g.pal.slate, align: 'right' });
+      if ((mod === 'fx' || mod === 'lfo') && !patch()[mod].on) {
+        // top right corner, unless the screen has something there and names another spot (offAt: [x, y])
+        const at = (s && s.offAt) || OFF_AT;
+        g.text('OFF', at[0], at[1], { size: 6, color: g.pal.slate, align: 'right' });
+      }
     },
     enc(i, ticks) {
       const s = screen(), c = ctx();
