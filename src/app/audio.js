@@ -20,7 +20,11 @@ export class AudioEngine {
     if (this.starting) return this.starting;
     const attempt = (async () => {
       const AC = window.AudioContext || window.webkitAudioContext;
-      const ctx = this.ctx = new AC({ latencyHint: 'interactive' });
+      // 0 asks for the smallest output buffer the device allows: 'interactive' settles for a larger one
+      // (Chrome on a Mac: 256 frames instead of 128)
+      let ctx;
+      try { ctx = new AC({ latencyHint: 0 }); } catch (e) { ctx = new AC({ latencyHint: 'interactive' }); }
+      this.ctx = ctx;
       // iOS: keep playing with the ring/silent switch on
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
       await ctx.audioWorklet.addModule(new URL('../worklet/processor.js', import.meta.url));
