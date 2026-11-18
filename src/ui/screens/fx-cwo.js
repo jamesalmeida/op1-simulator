@@ -99,7 +99,7 @@ const GULLET_TOP = [101.4, 41.2, 104, 41.6, 108, 42.4, 111, 44, 114, 45.6, 117, 
 const GULLET_LOW = [100.8, 46, 104, 46.7, 108, 48, 111, 50.2, 114, 53.3, 117, 57.6, 120, 61.1, 123, 63.5, 126, 65.9, 130, 67.5, 134, 69.1, 138.3, 71.9];
 const SWALLOW = [102, 43.4, 106, 44.5, 110, 46.4, 114, 49.6, 117, 52.4, 120, 56.5, 123, 59.2, 126.5, 61.3, 131.5, 62.2];
 // grass: [x, height] of every blade on the ground line
-const GROUND = 144.8;
+const GROUND = 144.8, GRASS_GREEN = '#00ed95';   // the hardware's green: the one colour here that is not from the display palette
 const GRASS = [75.5, 3.6, 113.6, 3.6, 116.5, 5.2, 135.5, 3.6, 142.7, 5.2, 146.4, 3.6, 165.1, 3.6, 206.1, 3.6, 209.3, 5.2, 228.5, 5.2, 255.2, 5.2, 257.9, 3.6, 291.2, 3.6];
 // stomach: a ring, open where the rings and the organ join it, full of cud.
 // [x, y, colour, feedback at which it shows] of every bit: 0 blue, 1 ochre, 2 white, 3 orange. The
@@ -272,8 +272,8 @@ export default {
     }
 
     // meadow
-    g.line(58.4, GROUND, 308, GROUND, ochre, 1.6);
-    for (let i = 0; i < GRASS.length; i += 2) g.line(GRASS[i], GROUND, GRASS[i] + sway * 0.2, GROUND - GRASS[i + 1], ochre, 1.4);
+    g.line(58.4, GROUND, 308, GROUND, GRASS_GREEN, 1.6);
+    for (let i = 0; i < GRASS.length; i += 2) g.line(GRASS[i], GROUND, GRASS[i] + sway * 0.2, GROUND - GRASS[i + 1], GRASS_GREEN, 1.4);
 
     // the cow leans from her feet
     ctx.save();

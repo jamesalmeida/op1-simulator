@@ -7,7 +7,7 @@
 // relative to that folder, so the app can live in any sub-folder.
 
 // stamped by dev/gen-precache.mjs together with precache.json (the full file list)
-const VERSION = 'a2d64ac303c0';
+const VERSION = 'ed3bc887be95';
 const PREFIX = 'tape-synth-';
 const CACHE = PREFIX + VERSION;
 const SCOPE = new URL('./', self.location.href).href;
