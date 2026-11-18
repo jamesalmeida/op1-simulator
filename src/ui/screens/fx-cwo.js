@@ -1,11 +1,13 @@
 // CWO screen, laid out like the hardware: frequency dial, delay and feedback down the left, the
 // sideband sign and its ladder on the right, and in the middle a cow in a meadow, facing left, with
-// her four stomachs drawn in. At rest the screen is the hardware's picture; she blinks now and then.
+// her four stomachs drawn in. At rest the screen is the hardware's picture, but for the spinning
+// core of the upper ring and a blink now and then.
 //
 // The effect ruminates the sound: every pass round the loop shifts it again. The picture follows
 // what is actually coming out of the effect (the level after it, so every audible repeat shows):
 //   throat        what she is fed goes down the dashed arrow
-//   upper ring    its white core closes at every attack and every repeat
+//   upper ring    the delay: its white core spins like a top all the time, faster the shorter
+//                 the loop, and flashes at every attack and every repeat
 //   lower ring    the frequency shifter: four pips turning at the shift rate, clockwise for the
 //                 upper sideband, the other way for the lower
 //   stomach       the delay loop. The cud circulates, fast for a short loop, in lurches (one per
@@ -21,7 +23,7 @@ import { shiftHz } from '../../shared/defs/fx-cwo.js';
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 const NARROW = 0.65;                           // the hardware lettering is condensed
 const SOLID = [], GULP = [3.2, 2.6], PASS = [5, 30];
-let spin = 0, turn = 0, gulp = 0, pass = 0, swing = 0, avg = 0, orbitA = 0, orbitB = 0, shake = 0, chew = 0, glint = 0;
+let spin = 0, turn = 0, gulp = 0, pass = 0, swing = 0, avg = 0, orbitA = 0, orbitB = 0, shake = 0, chew = 0, glint = 0, top = 0;
 
 const unit = (v) => (v > 0 ? (v < 1 ? v : 1) : 0);
 
@@ -237,6 +239,7 @@ export default {
     if (orbitA > TAU * 64 || orbitA < -TAU * 64) orbitA %= TAU;
     if (orbitB > TAU * 64 || orbitB < -TAU * 64) orbitB %= TAU;
     glint += dt * (2.5 + 6 * (1 - d01)) * (0.4 * act + punch); if (glint > 6) glint -= 6;
+    top += dt * TAU * (0.25 + 2.2 * Math.pow(1 - d01, 1.5)); if (top > TAU * 64) top -= TAU * 64;
 
     // every note rocks her on her feet; feedback keeps her swaying
     let sway = c.spring('cw.sw', a.kick * 4 * (0.4 + fb) + act * fb * 2 * Math.sin(swing), 1.7, 0.5 - 0.38 * fb);
@@ -297,9 +300,11 @@ export default {
     ctx.setLineDash(SOLID); ctx.lineDashOffset = 0; ctx.lineCap = 'round';
     g.poly([131.2, 59.5, 135.2, 62.3, 131.2, 65], blue, { fill: true });
 
-    // upper ring: its white core closes at every attack and every repeat
-    g.circle(149.6, 55.2, 9.7, gold, { w: 1.9 });
-    g.circle(149.4, 55.6, 6.7 - 1.9 * punch, punch > 0.3 || hl[2] > 0 ? '#ffffff' : pal.white, { w: 1.3 + 0.9 * punch });
+    // upper ring: the delay. Its white core is a hoop spinning on its upright axis (seen from the side
+    // it narrows to a line and opens again), faster the shorter the loop; every attack and repeat lights it
+    g.circle(149.6, 55.2, 9.7, gold, { w: 1.9 + 0.4 * hl[1] });
+    ctx.beginPath(); ctx.ellipse(149.4, 55.6, 6.7 * Math.abs(Math.cos(top)), 6.7, 0, 0, TAU);
+    ctx.strokeStyle = punch > 0.3 ? '#ffffff' : pal.white; ctx.lineWidth = 1.3 + 0.9 * punch; ctx.stroke();
     g.line(147.7, 65.6, 147.7, 69.2, gold, 1.4); g.line(150.8, 65.6, 150.8, 69.2, gold, 1.4);
     // lower ring: the frequency shifter
     g.circle(149.1, 78.9, 9.8, blue, { w: 1.2 + 0.5 * hl[0] });
