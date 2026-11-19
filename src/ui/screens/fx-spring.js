@@ -1,6 +1,6 @@
 // Spring screen: the tank seen from above. Two springs, left channel on top and right below, with
 // the four names around them: turns above (the number of coils), tone on the left (the chirp the
-// springs make), mix on the right (how far the lower blocks are filled) and damping below (the
+// springs make), mix on the right and damping below (the
 // wedge shows how long the tank rings). The springs are driven by the sound: the level pushes
 // the coils along, a hit makes them stretch, sag and bounce, and a ripple runs along them and
 // bounces at the ends. All of it settles as fast as the damping says (a tick runs down the wedge
@@ -8,7 +8,7 @@
 import { loopSeconds, decaySeconds } from '../../shared/defs/fx-spring.js';
 
 const TAU = Math.PI * 2;
-const XA = 81, XB = 246, Y1 = 65, Y2 = 95, RX = 4.6, RY = 11, BLOCK = 9;
+const XA = 81, XB = 246, Y1 = 65, Y2 = 95, RX = 5.4, RY = 11, BLOCK = 9;
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const unit = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -26,7 +26,7 @@ function readout(g, str, x, y, size, color, hot, h, align) {
  * s1 and s2 are how far its first two stretch modes are out of rest and sag how far it hangs, in pixels.
  */
 function coil(ctx, y, turns, wave, pos, amp, hum, damp, t, s1, s2, sag) {
-  // few coils are wound wider, so they still loop
+  // the loops stand up from the line, as in the OP-1 field guide; few coils are wound wider, so they still loop
   const span = TAU * turns + Math.PI, rx = Math.max(RX, Math.min(8, (1.75 * (XB - XA)) / span));
   const pitch = (XB - XA - 2 * rx) / span;
   const n = Math.ceil((turns + 0.5) * (turns > 12 ? 10 : 12));
@@ -41,7 +41,7 @@ function coil(ctx, y, turns, wave, pos, amp, hum, damp, t, s1, s2, sag) {
     if (hold < 1) dx *= hold;
     const su = Math.sin(Math.PI * u);
     dx += s1 * su + s2 * Math.sin(TAU * u);
-    const x = XA + rx + pitch * (th + Math.PI / 2) + rx * Math.sin(th) + dx, yy = y - (RY + 0.6) * Math.cos(th) + sag * su;
+    const x = XA + rx + pitch * (th + Math.PI / 2) + rx * Math.sin(th) + dx, yy = y + (RY + 0.6) * Math.cos(th) + sag * su;
     if (i === 1) ctx.lineTo((px + x) / 2, (py + yy) / 2); else ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + yy) / 2);
     px = x; py = yy;
   }
@@ -59,7 +59,7 @@ export default {
   draw(g, c) {
     const p = c.p || {}, pal = g.pal, ctx = g.ctx, a = c.a, hl = c.hl, t = c.t || 0, dt = a.dt;
     const tone = num(p.tone, 60), turns = num(p.turns, 50), damping = num(p.damping, 40), mix = num(p.mix, 38);
-    const tn = c.ease('sp.t', unit(tone / 99), 0.09), tu = unit(turns / 99), mx = c.ease('sp.m', unit(mix / 99), 0.09);
+    const tn = c.ease('sp.t', unit(tone / 99), 0.09), tu = unit(turns / 99);
 
     // a note-on (or a sudden sound that came without one) sends a ripple down the springs
     const lv = unit(c.mod === 'master' ? Math.max(a.level, a.out) : a.level);
@@ -69,7 +69,7 @@ export default {
     lastHit = a.hit;
     const rt = decaySeconds(damping), trip = 6 * loopSeconds(turns) + 0.25;
     let amp = 3.6 * strength * Math.exp(-age / (0.32 * rt + 0.12)); if (amp < 0.02) amp = 0;
-    const coils = c.ease('sp.n', Math.round(6 + 16 * tu), 0.1), wave = TAU * (4 + 10 * tn), damp = 0.4 + 5 * unit(damping / 99);
+    const coils = c.ease('sp.n', Math.round(8 + 16 * tu), 0.1), wave = TAU * (4 + 10 * tn), damp = 0.4 + 5 * unit(damping / 99);
     // the springs as masses on springs: longer ones swing slower, and the damping sets how soon
     // they are back at rest (rt is the time to fall by 60 dB)
     const f1 = 4.6 - 2.2 * tu, f2 = f1 / 1.19, z1 = Math.min(1, 6.9 / (TAU * f1 * rt)), z2 = Math.min(1, 6.9 / (TAU * f2 * rt));
@@ -84,14 +84,10 @@ export default {
     const xl = XA - 5 - BLOCK, xr = XB + 5;
     g.line(XA - 5, Y1, XA, Y1, pal.light, 1.2); g.line(XB, Y1, XB + 5, Y1, pal.light, 1.2);
     g.line(XA - 5, Y2, XA, Y2, pal.light, 1.2); g.line(XB, Y2, XB + 5, Y2, pal.light, 1.2);
-    // blocks: left spring ochre, right spring orange and filled as far as the mix
-    g.rect(xl, Y1 - BLOCK / 2, BLOCK, BLOCK, g.enc(1), { fill: true });
-    g.rect(xr, Y1 - BLOCK / 2, BLOCK, BLOCK, g.enc(1), { fill: true });
-    const fill = BLOCK * mx;
-    for (let i = 0; i < 2; i++) {
-      const x = i ? xr : xl, y = Y2 - BLOCK / 2;
-      if (fill > 0.3) g.rect(x, y + BLOCK - fill, BLOCK, fill, g.enc(3), { fill: true });
-      g.rect(x + 0.5, y + 0.5, BLOCK - 1, BLOCK - 1, g.enc(3), { w: 1 });
+    // blocks: left spring ochre, right spring orange
+    for (const x of [xl, xr]) {
+      g.rect(x, Y1 - BLOCK / 2, BLOCK, BLOCK, g.enc(1), { fill: true });
+      g.rect(x, Y2 - BLOCK / 2, BLOCK, BLOCK, g.enc(3), { fill: true });
     }
     g.text('L', xr + BLOCK + 4, Y1, { size: 5.5, color: pal.light });
     g.text('R', xr + BLOCK + 4, Y2, { size: 5.5, color: pal.light });

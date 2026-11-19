@@ -1,5 +1,5 @@
 {
- "version": "5e00b7ea392f",
+ "version": "334d94bd8a9d",
  "files": [
   "./",
   "css/app.css",
@@ -85,6 +85,7 @@
   "src/ui/input.js",
   "src/ui/layout.js",
   "src/ui/screens/_generic.js",
+  "src/ui/screens/_popup.js",
   "src/ui/screens/drum-dbox.js",
   "src/ui/screens/drum-sampler.js",
   "src/ui/screens/engine-cluster.js",
