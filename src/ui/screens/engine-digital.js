@@ -4,7 +4,8 @@
 // The figure rides the live waveform: nodes breathe and the links shimmer with the level, and it
 // snaps taut when the sound stops. Touching or turning an encoder slides in a pop-up with the
 // parameter name, value and a knob, and pings the nodes that encoder moves.
-import { paramForEnc, formatParam, norm } from '../../shared/defs/util.js';
+import { paramForEnc, formatParam } from '../../shared/defs/util.js';
+import { encoderPopup } from './_popup.js';
 
 const NAMES = [['WAVE', 'SHAPER'], ['OCTAVE'], ['DETUNE', 'RING MOD'], ['DIGITAL', 'NESS']];
 // nodes: 0..2 blue, 3 pale, 4 ochre, 5 red
@@ -12,7 +13,7 @@ const LINKS = [3, 0, 0, 1, 1, 2, 2, 5, 5, 3, 5, 4, 4, 1];
 const NODE_ENC = [0, 0, 0, 2, 1, 3];
 const BLUE = [104, 64, -0.85, -0.5, 100, 108, -0.9, 0.42, 136, 124, 0.12, 1];   // x, y, direction of travel
 const FOLD = [0.45, 0.8, 1.15];
-const HK = ['h0', 'h1', 'h2', 'h3'], PK = ['k0', 'k1', 'k2', 'k3'];
+const HK = ['h0', 'h1', 'h2', 'h3'];
 const pts = new Float32Array(12), hi = [0, 0, 0, 0];
 const WN = 48, wav = new Float32Array(WN);
 const lastVal = [null, null, null, null];
@@ -66,9 +67,11 @@ function layout(c, lvl, kick) {
   return d;
 }
 
-// links: straight (or stairs with digitalness) when silent; with sound the waveform runs along them
+// links: straight lines that fold into stairs over the top part of the digitalness range; with sound
+// the waveform runs along them
 function links(g, d, lvl) {
-  const c = g.ctx, stairs = d < 0.03 ? 0 : Math.round(2 + 14 * (1 - d)), amp = lvl * lvl * 4.2;
+  const c = g.ctx, amp = lvl * lvl * 4.2;
+  const k = d < 0.45 ? 0 : Math.min(1, (d - 0.45) / 0.3), stairs = k > 0 ? Math.round(2 + 14 * (1 - d)) : 0;
   const steps = stairs || (amp > 0.05 ? 14 : 0);
   c.strokeStyle = g.pal.purple; c.lineWidth = 1.4; c.beginPath();
   for (let i = 0; i < LINKS.length; i += 2) {
@@ -79,42 +82,19 @@ function links(g, d, lvl) {
     for (let s = 1; s <= steps; s++) {
       const u = s / steps;
       const w = amp > 0.05 && s < steps ? Math.sin(Math.PI * u) * amp * at(scan * 1.7 + i * 0.105 + u * 0.45) : 0;
-      const x = x0 + dx * u + nx * w;
-      if (stairs) { c.lineTo(x, y0 + (dy * (s - 1)) / steps + ny * w); c.lineTo(x, y0 + dy * u + ny * w); }
-      else c.lineTo(x, y0 + dy * u + ny * w);
+      const x = x0 + dx * u + nx * w, y = y0 + dy * u + ny * w;
+      // the riser of each stair grows in as k goes from 0 to 1
+      if (stairs) c.lineTo(x, y - (k * dy) / steps);
+      c.lineTo(x, y);
     }
   }
   c.stroke();
 }
 
 function popup(g, c, enc, slide) {
-  const def = c.def, p = c.p;
-  const d = paramForEnc(def, enc, false);
-  const x = 252 + (1 - slide) * 70, y = 10, w = 58, h = 140;
-  const cx = g.ctx;
-  g.rect(x, y, w, h, g.pal.white, { fill: true, r: 5 });
-  // name plate
-  g.rect(x + 4, y + 4, w - 8, 40, g.enc(enc, enc === 2 ? 'enc' : 'encDim'), { fill: true, r: 3 });
-  const lines = NAMES[enc], ink = enc === 2 ? '#000' : g.pal.white;
-  let size = 7.5;
-  for (const s of lines) size = Math.min(size, (7.5 * (w - 14)) / g.textWidth(s, 7.5));
-  for (let i = 0; i < lines.length; i++) g.text(lines[i], x + w / 2, y + 24 + (i - (lines.length - 1) / 2) * (size * 1.7), { size, color: ink, align: 'center', w: 1.4 });
-  // value
-  g.rect(x + 4, y + 48, w - 8, 28, '#000', { fill: true, r: 3 });
-  g.text(formatParam(d, p[d.id]), x + w / 2, y + 62, { size: 15, color: g.pal.white, align: 'center' });
-  // the encoder, seen from the front and slightly above
-  const kx = x + w / 2, ky = y + 112;
-  cx.fillStyle = g.pal.slate; cx.beginPath(); cx.ellipse(kx, ky + 12, 22, 8, 0, 0, Math.PI * 2); cx.fill();
-  cx.fillStyle = g.pal.white; cx.beginPath(); cx.ellipse(kx, ky + 10, 22, 8, 0, 0, Math.PI * 2); cx.fill();
-  cx.fillStyle = g.pal.light;
-  cx.beginPath(); cx.ellipse(kx, ky + 8, 13, 5, 0, 0, Math.PI * 2); cx.fill();
-  cx.fillRect(kx - 13, ky - 12, 26, 20);
-  cx.beginPath(); cx.ellipse(kx, ky - 12, 13, 5, 0, 0, Math.PI * 2); cx.fill();
-  cx.fillStyle = g.enc(enc, 'encDim'); cx.beginPath(); cx.ellipse(kx, ky - 12, 10.5, 4, 0, 0, Math.PI * 2); cx.fill();
-  cx.fillStyle = g.enc(enc, enc === 2 ? 'encBright' : 'enc'); cx.beginPath(); cx.ellipse(kx, ky - 13.5, 10.5, 4, 0, 0, Math.PI * 2); cx.fill();
-  // pointer on the cap follows the value over 270 degrees
-  const a = (135 + 270 * c.ease(PK[enc], norm(d, p[d.id]), 0.07)) * (Math.PI / 180);
-  g.line(kx, ky - 13.5, kx + Math.cos(a) * 8.5, ky - 13.5 + Math.sin(a) * 3.2, enc === 2 ? '#000' : g.pal.white, 1.3);
+  const d = paramForEnc(c.def, enc, false);
+  const plate = g.enc(enc, enc === 2 ? 'enc' : 'encDim');
+  encoderPopup(g, slide, enc, NAMES[enc], formatParam(d, c.p[d.id]), plate, enc === 2 ? '#000' : g.pal.white);
 }
 
 export default {

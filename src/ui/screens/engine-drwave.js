@@ -4,12 +4,13 @@
 // notes), swells and trembles with the level, and glides back to the still shape in silence. A changed
 // parameter morphs the trace into its new shape. Turning or tapping an encoder slides in a pop-up
 // with the parameter name, its value and the encoder.
-import { paramForEnc, norm } from '../../shared/defs/util.js';
+import { paramForEnc } from '../../shared/defs/util.js';
 import { WAVE_TYPES, waveType, waveRatio, waveLength, windowBlend } from '../../shared/defs/engine-drwave.js';
+import { encoderPopup } from './_popup.js';
 
 const TN = 128, CYCLES = 5;
 const table = new Float32Array(TN), work = new Float32Array(TN), shown = new Float32Array(TN);
-const HK = ['h0', 'h1', 'h2', 'h3'], PK = ['k0', 'k1', 'k2', 'k3'];
+const HK = ['h0', 'h1', 'h2', 'h3'];
 const lastVal = [null, null, null, null];
 const pop = { enc: -1, until: 0, since: 0, pending: -1 };
 let touched = 3, scroll = 0, wob = 0, tremble = 0, ready = false;
@@ -58,33 +59,9 @@ function trace(g, x, y, w, h, shift, gain, color, lw) {
 }
 
 function popup(g, sc, enc, slide) {
-  const P = g.pal, c = g.ctx, def = sc.def, p = sc.p, d = paramForEnc(def, enc, false);
-  const w = 50, h = 136, x = 262 + (1 - slide) * 62, y = 12, cx = x + w / 2;
-  g.rect(x, y, w, h, P.white, { fill: true, r: 5 });
-  // name plate
-  const plate = enc === 2 ? g.enc(2) : g.enc(enc);
-  g.rect(x + 4, y + 4, w - 8, 40, plate, { fill: true, r: 3 });
+  const p = sc.p, d = paramForEnc(sc.def, enc, false), plate = g.enc(enc);
   const lines = enc === 0 ? ['WAVE', WAVE_TYPES[waveType(p.wave)]] : [d.label];
-  let size = 7.5;
-  for (const s of lines) size = Math.min(size, (7.5 * (w - 16)) / g.textWidth(s, 7.5));
-  for (let i = 0; i < lines.length; i++) {
-    g.text(lines[i], cx, y + 24 + (i - (lines.length - 1) / 2) * 12, { size, color: g.ink(plate), align: 'center', w: 1.3 });
-  }
-  // value
-  g.rect(x + 4, y + 48, w - 8, 26, '#000', { fill: true, r: 3 });
-  g.bigNumber(String(enc === 0 ? waveLength(p.wave) : Math.round(p[d.id])), cx, y + 61, 14, P.white);
-  // the encoder: collar, shaft and a coloured cap whose mark follows the value
-  const by = y + 122;
-  c.fillStyle = P.slate; c.beginPath(); c.ellipse(cx, by, 19, 6.5, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = P.white; c.beginPath(); c.ellipse(cx, by - 2, 19, 6.5, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = P.light;
-  c.fillRect(cx - 11, by - 24, 22, 20);
-  c.beginPath(); c.ellipse(cx, by - 4, 11, 4, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = g.enc(enc, 'encDim'); c.beginPath(); c.ellipse(cx, by - 24, 11, 4, 0, 0, Math.PI * 2); c.fill();
-  c.fillRect(cx - 11, by - 28, 22, 4);
-  c.fillStyle = g.enc(enc, enc === 2 ? 'encBright' : 'enc'); c.beginPath(); c.ellipse(cx, by - 28, 11, 4, 0, 0, Math.PI * 2); c.fill();
-  const a = g.knobAngle(sc.ease(PK[enc], norm(d, p[d.id]), 0.07));
-  g.line(cx, by - 28, cx + Math.cos(a) * 8.5, by - 28 + Math.sin(a) * 3, enc === 2 ? '#000' : P.white, 1.3);
+  encoderPopup(g, slide, enc, lines, String(enc === 0 ? waveLength(p.wave) : Math.round(p[d.id])), plate, g.ink(plate));
 }
 
 export default {
